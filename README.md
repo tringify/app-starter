@@ -43,7 +43,7 @@ and set `TRINGIFY_APP_ID` and `TRINGIFY_CLIENT_ID` in `wrangler.jsonc`.
 | `src/webhooks.ts` | Verifies `X-Tringify-Signature`, handles each event once by its `event_id`, stores the access token from `app.installed` and `app.token_rotated`, forgets it on `app.uninstalled`, and handles the mandatory privacy events (see below). |
 | `src/store-api.ts` | Checks App Bridge session tokens against the Store API `/context` and calls the Store API with a store's token. |
 | `src/crypto.ts` | Encrypts stored access tokens. |
-| `public/` | The admin page. `app.js` gets a session token from App Bridge and calls `/api/overview`. |
+| `public/` | The admin page. `app.js` gets a session token from App Bridge and calls `/api/overview`. The page uses the UI Kit's classes and font only: no font of its own and no sizes of its own (see [Typography](https://ui.tringify.com/foundations/typography)). |
 | `migrations/` | The D1 schema. |
 | `tringify.app.json` | The app's configuration: scopes, webhook URL, admin URL, events and the rest. |
 
@@ -135,6 +135,7 @@ npm test        # signature and encryption tests (Node 22.18 or newer)
 ## Documentation
 
 - [Build an app](https://dev-docs.tringify.com/apps)
-- [Admin App Bridge](https://dev-docs.tringify.com/apps/admin-app-bridge/getting-started)
+- [App Bridge](https://dev-docs.tringify.com/app-bridge)
+- [UI Kit](https://ui.tringify.com)
 - [Webhooks](https://dev-docs.tringify.com/apps/apps/webhooks)
 - [Store API](https://dev-docs.tringify.com/store-api)
