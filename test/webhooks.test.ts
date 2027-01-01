@@ -4,7 +4,7 @@ import test from "node:test";
 import { parseSignatureHeader, verifySignature, webhookSecrets } from "../src/webhooks.ts";
 
 const secret = "whsec_test";
-const body = JSON.stringify({ event: "app.test", event_id: "e1", data: {} });
+const body = JSON.stringify({ delivery_id: "d1", store_id: "s1", events: [{ event: "products/update", event_id: "e1", data: {} }] });
 
 function mac(timestamp: number, payload = body, key = secret): string {
   return createHmac("sha256", key).update(`${timestamp}.${payload}`).digest("hex");
