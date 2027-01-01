@@ -5,6 +5,8 @@ import { apiError, json, type Env } from "./env.ts";
 // replayed later.
 const maxAgeSeconds = 300;
 
+// An app event (app.installed, app.uninstalled, the privacy events and the
+// rest) comes alone, one per request.
 export interface Delivery {
   event: string;
   event_id: string;
@@ -13,6 +15,15 @@ export interface Delivery {
   app_id?: string;
   timestamp: string;
   data: Record<string, unknown>;
+}
+
+// A store data webhook (products/update, orders/create and every other event
+// of the store) lists its events, oldest first, also when there is one.
+export interface StoreEvents {
+  delivery_id: string;
+  store_id: string;
+  timestamp: string;
+  events: { event: string; event_id: string; data: Record<string, unknown> }[];
 }
 
 function hex(bytes: ArrayBuffer): string {
@@ -93,25 +104,42 @@ export async function handleWebhook(request: Request, env: Env): Promise<Respons
   if (!(await verifySignature(request.headers.get("x-tringify-signature") ?? "", body, webhookSecrets(env)))) {
     return apiError(401, "INVALID_SIGNATURE", "The webhook signature is not valid.");
   }
-  const delivery = JSON.parse(body) as Delivery;
+  const parsed = JSON.parse(body) as Delivery | StoreEvents;
+  if ("events" in parsed && Array.isArray(parsed.events)) {
+    let duplicates = 0;
+    for (const event of parsed.events) {
+      const delivery: Delivery = { ...event, delivery_id: parsed.delivery_id, store_id: parsed.store_id, timestamp: parsed.timestamp };
+      if (!delivery.event_id) return apiError(400, "MISSING_EVENT_ID", "An event in the webhook has no event ID.");
+      if (!(await handleOnce(delivery, env))) duplicates++;
+    }
+    return json({ received: true, events: parsed.events.length, duplicates });
+  }
+  const delivery = parsed as Delivery;
   if (delivery.app_id && delivery.app_id !== env.TRINGIFY_APP_ID) {
     return apiError(400, "WRONG_APP", "The webhook is for another app.");
   }
   if (!delivery.event_id) return apiError(400, "MISSING_EVENT_ID", "The webhook has no event ID.");
-  // Each event is handled once, however many times it is delivered.
+  if (!(await handleOnce(delivery, env))) return json({ received: true, duplicate: true });
+  return json({ received: true });
+}
+
+// handleOnce handles an event the first time it arrives and reports false for
+// a repeat: a retry of the same request, or an event already handled in an
+// earlier one.
+async function handleOnce(delivery: Delivery, env: Env): Promise<boolean> {
   const first = await env.DB.prepare("INSERT OR IGNORE INTO handled_events (event_id, handled_at) VALUES (?, ?)")
     .bind(delivery.event_id, new Date().toISOString())
     .run();
-  if (first.meta.changes === 0) return json({ received: true, duplicate: true });
-
+  if (first.meta.changes === 0) return false;
   try {
     await handleEvent(delivery, env);
   } catch (error) {
-    // Let the delivery be retried.
+    // Let the delivery be retried: this event and the ones after it are
+    // handled again then.
     await env.DB.prepare("DELETE FROM handled_events WHERE event_id = ?").bind(delivery.event_id).run();
     throw error;
   }
-  return json({ received: true });
+  return true;
 }
 
 async function handleEvent(delivery: Delivery, env: Env): Promise<void> {

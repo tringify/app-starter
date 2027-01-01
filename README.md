@@ -40,7 +40,7 @@ and set `TRINGIFY_APP_ID` and `TRINGIFY_CLIENT_ID` in `wrangler.jsonc`.
 | --- | --- |
 | `src/index.ts` | Routes: `GET /oauth/callback`, `POST /webhooks`, `/api/*` for the admin page, everything else from `public/`. |
 | `src/oauth.ts` | The install redirect: exchanges the one-time code to confirm the store, then sends the merchant to the app in the admin. |
-| `src/webhooks.ts` | Verifies `X-Tringify-Signature`, handles each event once by its `event_id`, stores the access token from `app.installed` and `app.token_rotated`, forgets it on `app.uninstalled`, and handles the mandatory privacy events (see below). |
+| `src/webhooks.ts` | Verifies `X-Tringify-Signature`, reads the events a store webhook lists (an app event comes alone), handles each event once by its `event_id`, stores the access token from `app.installed` and `app.token_rotated`, forgets it on `app.uninstalled`, and handles the mandatory privacy events (see below). |
 | `src/store-api.ts` | Checks App Bridge session tokens against the Store API `/context` and calls the Store API with a store's token. |
 | `src/crypto.ts` | Encrypts stored access tokens. |
 | `public/` | The admin page. `app.js` gets a session token from App Bridge and calls `/api/overview`. The page uses the UI Kit's classes and font only: no font of its own and no sizes of its own (see [Typography](https://ui.tringify.com/foundations/typography)). |
